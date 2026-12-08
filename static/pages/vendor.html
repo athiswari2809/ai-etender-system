@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vendor Dashboard — E-Tender</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="dashboard-wrapper">
+
+  <div class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-name"><i class="fas fa-briefcase"></i> Vendor Portal</div>
+      <div class="brand-role" id="company-name">Loading...</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Menu</div>
+      <a href="#tenders" class="nav-item active"><i class="fas fa-file-contract"></i> Open Tenders</a>
+      <a href="#mybids"  class="nav-item"><i class="fas fa-hand-holding-usd"></i> My Bids</a>
+      <a href="#profile" class="nav-item"><i class="fas fa-user"></i> My Profile</a>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="#" class="nav-item" style="color:#fca5a5" onclick="doLogout()">
+        <i class="fas fa-sign-out-alt"></i> Logout
+      </a>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">📋 Available Tenders</div>
+      <div class="user-chip">
+        <div class="user-avatar" id="user-avatar">V</div>
+        <span id="user-name">Vendor</span>
+      </div>
+    </div>
+
+    <div id="flash-area" class="flash-wrap"></div>
+
+    <div class="content-area">
+
+      <div class="page-header">
+        <h2 id="welcome-msg">👋 Welcome!</h2>
+        <p>Browse open tenders, get AI bid suggestions, and submit your bids below.</p>
+      </div>
+
+      <div id="doc-banner" style="display:none;background:#fef3c7;border:1px solid #fde68a;border-left:4px solid var(--warning);border-radius:10px;padding:14px 18px;margin-bottom:18px">
+        <div style="font-weight:700;color:#92400e;font-size:13px">⏳ Documents Pending Verification</div>
+        <div style="font-size:12px;color:#b45309;margin-top:4px">Your uploaded documents are under admin review.</div>
+      </div>
+
+      <!-- Open Tenders -->
+      <div id="tenders">
+        <h3 style="font-family:'Nunito',sans-serif;font-size:20px;font-weight:800;color:var(--primary);margin-bottom:18px">🏗️ Open Tenders</h3>
+        <div id="tenders-list"><div class="empty-state"><i class="fas fa-spinner fa-spin"></i>Loading tenders...</div></div>
+      </div>
+
+      <!-- My Bids -->
+      <div class="card" id="mybids" style="margin-top:28px">
+        <div class="card-head"><h4>📜 My Bid History</h4></div>
+        <div class="overflow-auto">
+          <table class="data-table">
+            <thead><tr><th>Tender</th><th>Bid Amount</th><th>Document</th><th>Status</th><th>Submitted</th></tr></thead>
+            <tbody id="bids-table"><tr><td colspan="5"><div class="empty-state"><i class="fas fa-spinner fa-spin"></i>Loading...</div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Profile -->
+      <div class="card" id="profile">
+        <div class="card-head"><h4>👤 Company Profile</h4></div>
+        <div class="card-body" id="profile-body">
+          <div class="empty-state"><i class="fas fa-spinner fa-spin"></i>Loading...</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+let vendorProfile = null;
+
+async function checkAuth() {
+  const res = await fetch('/api/session', {credentials:'same-origin'});
+  const s = await res.json();
+  if (s.role !== 'vendor') { window.location.href = '/login'; return; }
+  document.getElementById('company-name').textContent = s.company || s.username;
+  document.getElementById('user-name').textContent = s.username;
+  document.getElementById('user-avatar').textContent = (s.company||s.username)[0].toUpperCase();
+  document.getElementById('welcome-msg').textContent = `👋 Welcome, ${s.company || s.username}!`;
+}
+
+function flash(msg, type='success') {
+  const el = document.getElementById('flash-area');
+  el.innerHTML = `<div class="flash flash-${type}"><i class="fas fa-info-circle"></i> ${msg}</div>`;
+  setTimeout(()=> el.innerHTML = '', 4000);
+  window.scrollTo(0,0);
+}
+
+async function loadProfile() {
+  const v = await fetch('/api/vendor/profile',{credentials:'same-origin'}).then(r=>r.json());
+  vendorProfile = v;
+  if (v.doc_status !== 'Approved') document.getElementById('doc-banner').style.display = 'block';
+  document.getElementById('profile-body').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;font-size:14px">
+      <div><span style="color:var(--text-muted)">Company:</span> <strong>${v.company_name}</strong></div>
+      <div><span style="color:var(--text-muted)">Email:</span> ${v.email}</div>
+      <div><span style="color:var(--text-muted)">Phone:</span> ${v.phone||'—'}</div>
+      <div><span style="color:var(--text-muted)">Username:</span> ${v.username}</div>
+      <div><span style="color:var(--text-muted)">Account:</span> <span class="badge badge-open">${v.status}</span></div>
+      <div><span style="color:var(--text-muted)">Documents:</span>
+        ${v.doc_status==='Approved'
+          ? '<span class="badge badge-approved">✓ Verified</span>'
+          : `<span class="badge badge-pending">${v.doc_status}</span>`}
+      </div>
+    </div>`;
+}
+
+async function loadTenders() {
+  const tenders = await fetch('/api/vendor/tenders',{credentials:'same-origin'}).then(r=>r.json());
+  const el = document.getElementById('tenders-list');
+  if (!tenders.length) {
+    el.innerHTML = '<div class="empty-state"><i class="fas fa-folder-open"></i>No open tenders available right now</div>';
+    return;
+  }
+  el.innerHTML = tenders.map(t => `
+    <div class="tender-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+        <div>
+          <h4>${t.name}</h4>
+          <p style="color:var(--text-muted);font-size:13px">${t.description||''}</p>
+        </div>
+        <span class="badge badge-open" style="font-size:12px;padding:6px 14px">🟢 Open</span>
+      </div>
+      <div class="tender-meta">
+        <span>💰 Budget: <strong>₹${t.budget.toLocaleString('en-IN')}</strong></span>
+        <span>📅 Deadline: <strong>${t.deadline}</strong></span>
+        <span>⏱ Time left: <span data-deadline="${t.deadline_ts}"></span></span>
+      </div>
+
+      <button class="btn btn-blue" onclick="aiSuggest(${t.id},${t.budget})" style="margin-bottom:12px">
+        <i class="fas fa-robot"></i> 🤖 AI Suggest Bid Amount
+      </button>
+      <div id="ai-result-${t.id}" style="display:none;margin-bottom:12px"></div>
+
+      ${t.already_bid
+        ? `<div style="background:#d1fae5;border:1px solid #a7f3d0;border-radius:10px;padding:12px 16px;color:#065f46;font-weight:600;font-size:13px">
+             ✅ You have already submitted a bid for this tender.
+           </div>`
+        : `<div style="margin-top:14px;padding-top:14px;border-top:2px dashed #e2e8f0">
+             <form id="bid-form-${t.id}" enctype="multipart/form-data">
+               <input type="hidden" name="tender_id" value="${t.id}">
+               <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+                 <div>
+                   <label class="form-label-dark">Your Bid Amount (₹)</label>
+                   <input type="number" name="bid_amount" id="bid-amount-${t.id}"
+                          class="form-control-dark" placeholder="Enter bid amount" min="1" required>
+                 </div>
+                 <div>
+                   <label class="form-label-dark">Upload Document (optional)</label>
+                   <input type="file" name="document" class="form-control-dark"
+                          accept=".pdf,.doc,.docx" style="padding:8px 12px;cursor:pointer">
+                 </div>
+               </div>
+               <button type="button" class="btn btn-primary-c btn-lg" onclick="submitBid(${t.id})">
+                 <i class="fas fa-paper-plane"></i> Submit Bid
+               </button>
+             </form>
+           </div>`
+      }
+    </div>`).join('');
+  startCountdowns();
+}
+
+async function loadMyBids() {
+  const bids = await fetch('/api/vendor/my_bids',{credentials:'same-origin'}).then(r=>r.json());
+  const tb = document.getElementById('bids-table');
+  if (!bids.length) { tb.innerHTML='<tr><td colspan="5"><div class="empty-state"><i class="fas fa-hand-holding-usd"></i>No bids submitted yet</div></td></tr>'; return; }
+  tb.innerHTML = bids.map(b=>`
+    <tr>
+      <td><strong>${b.tender_name}</strong></td>
+      <td style="color:var(--primary);font-weight:700">₹${b.bid_amount.toLocaleString('en-IN')}</td>
+      <td>${b.document?`<a href="/static/uploads/${b.document}" target="_blank" class="btn btn-outline" style="font-size:11px;padding:3px 8px">View</a>`:'—'}</td>
+      <td>${b.is_fraud?'<span class="badge badge-fraud">⚠ Flagged</span>':'<span class="badge badge-success">✓ Submitted</span>'}</td>
+      <td style="font-size:12px;color:var(--text-muted)">${b.created_at}</td>
+    </tr>`).join('');
+}
+
+async function aiSuggest(tid, budget) {
+  const el = document.getElementById(`ai-result-${tid}`);
+  el.style.display = 'block';
+  el.innerHTML = '<div style="padding:10px;color:var(--text-muted);font-size:13px"><i class="fas fa-spinner fa-spin"></i> Analyzing...</div>';
+  const d = await fetch(`/api/vendor/ai_suggest/${tid}`,{credentials:'same-origin'}).then(r=>r.json());
+  el.innerHTML = `
+    <div style="padding:14px;background:linear-gradient(135deg,#eef2ff,#f5f3ff);border:2px solid #c7d2fe;border-radius:10px">
+      <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px">🤖 AI Recommendation</div>
+      <div style="font-size:26px;font-weight:800;background:linear-gradient(135deg,var(--primary),#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent">
+        ₹${d.recommended.toLocaleString('en-IN',{maximumFractionDigits:0})}
+      </div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:4px">
+        Range: ₹${d.range_low.toLocaleString('en-IN',{maximumFractionDigits:0})} – ₹${d.range_high.toLocaleString('en-IN',{maximumFractionDigits:0})}
+        &nbsp;|&nbsp; Confidence: <strong style="color:var(--primary)">${d.confidence}</strong>
+      </div>
+      <button class="btn btn-blue" style="margin-top:10px" onclick="document.getElementById('bid-amount-${tid}').value=${Math.round(d.recommended)}">
+        <i class="fas fa-magic"></i> Apply this amount
+      </button>
+    </div>`;
+}
+
+async function submitBid(tid) {
+  const form = document.getElementById(`bid-form-${tid}`);
+  const formData = new FormData(form);
+  const amount = formData.get('bid_amount');
+  if (!amount) { flash('Please enter a bid amount.','warning'); return; }
+
+  const res = await fetch('/api/vendor/submit_bid', {
+    method: 'POST', credentials: 'same-origin', body: formData
+  });
+  const d = await res.json();
+  flash(d.message, d.success ? 'success' : 'danger');
+  if (d.success) { loadTenders(); loadMyBids(); }
+}
+
+async function doLogout() {
+  await fetch('/api/logout', {method:'POST', credentials:'same-origin'});
+  window.location.href = '/login';
+}
+
+function startCountdowns() {
+  document.querySelectorAll('[data-deadline]').forEach(el => {
+    const dl = parseInt(el.dataset.deadline);
+    function tick() {
+      const diff = dl - Date.now();
+      if (diff <= 0) { el.innerHTML = '<span class="countdown-expired">Expired</span>'; return; }
+      const d=Math.floor(diff/86400000),h=Math.floor((diff%86400000)/3600000),
+            m=Math.floor((diff%3600000)/60000),s=Math.floor((diff%60000)/1000);
+      el.innerHTML=`<span class="countdown"><span class="countdown-unit">${d}d</span><span class="countdown-unit">${String(h).padStart(2,'0')}h</span><span class="countdown-unit">${String(m).padStart(2,'0')}m</span><span class="countdown-unit">${String(s).padStart(2,'0')}s</span></span>`;
+    }
+    tick(); setInterval(tick,1000);
+  });
+}
+
+checkAuth().then(() => Promise.all([loadProfile(), loadTenders(), loadMyBids()]));
+</script>
+</body>
+</html>

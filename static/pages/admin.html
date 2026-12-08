@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard — E-Tender</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="dashboard-wrapper">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-name"><i class="fas fa-gavel"></i> E-Tender</div>
+      <div class="brand-role">Administrator Panel</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Overview</div>
+      <a href="#overview"   class="nav-item active"><i class="fas fa-th-large"></i> Dashboard</a>
+      <div class="nav-section-label">Management</div>
+      <a href="#tenders"  class="nav-item"><i class="fas fa-file-contract"></i> Tenders</a>
+      <a href="#vendors"  class="nav-item"><i class="fas fa-users"></i> Vendors <span id="pending-badge" style="display:none;margin-left:auto;background:#fef3c7;color:#92400e;border-radius:20px;padding:1px 8px;font-size:10px;font-weight:700"></span></a>
+      <a href="#bids"     class="nav-item"><i class="fas fa-hand-holding-usd"></i> Bids</a>
+      <a href="#fraud"    class="nav-item"><i class="fas fa-exclamation-triangle"></i> Fraud Alerts <span id="fraud-badge" style="display:none;margin-left:auto;background:#fee2e2;color:#991b1b;border-radius:20px;padding:1px 8px;font-size:10px;font-weight:700"></span></a>
+      <a href="#analytics" class="nav-item"><i class="fas fa-chart-bar"></i> Analytics</a>
+      <div class="nav-section-label">Reports</div>
+      <a href="/api/admin/download_report" class="nav-item" target="_blank"><i class="fas fa-file-pdf"></i> Download PDF</a>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="#" class="nav-item" style="color:#fca5a5" onclick="doLogout()">
+        <i class="fas fa-sign-out-alt"></i> Logout
+      </a>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">🏛️ Admin Dashboard</div>
+      <div class="topbar-right">
+        <span id="fraud-topbadge" class="topbar-badge" style="display:none"></span>
+        <div class="user-chip">
+          <div class="user-avatar">A</div>
+          <span>Administrator</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="flash-area" class="flash-wrap"></div>
+
+    <div class="content-area">
+
+      <!-- Page Header -->
+      <div class="page-header" id="overview">
+        <h2>🏛️ E-Tender Management System</h2>
+        <p>AI-Powered Government Procurement Portal — Admin Control Panel</p>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card"><div><div class="stat-value" id="s-vendors">—</div><div class="stat-label">Total Vendors</div></div><i class="fas fa-users stat-icon"></i></div>
+        <div class="stat-card"><div><div class="stat-value" id="s-tenders">—</div><div class="stat-label">Total Tenders</div></div><i class="fas fa-file-contract stat-icon"></i></div>
+        <div class="stat-card"><div><div class="stat-value" id="s-open">—</div><div class="stat-label">Open Tenders</div></div><i class="fas fa-folder-open stat-icon"></i></div>
+        <div class="stat-card"><div><div class="stat-value" id="s-bids">—</div><div class="stat-label">Total Bids</div></div><i class="fas fa-hand-holding-usd stat-icon"></i></div>
+        <div class="stat-card"><div><div class="stat-value" id="s-fraud">—</div><div class="stat-label">Fraud Alerts</div></div><i class="fas fa-exclamation-triangle stat-icon"></i></div>
+      </div>
+
+      <!-- Create Tender -->
+      <div class="card" id="tenders">
+        <div class="card-head"><h4>➕ Create New Tender</h4></div>
+        <div class="card-body">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+            <div>
+              <label class="form-label-dark">Tender Name</label>
+              <input type="text" id="t-name" class="form-control-dark" placeholder="e.g. Road Construction Phase 2">
+            </div>
+            <div>
+              <label class="form-label-dark">Budget (₹)</label>
+              <input type="number" id="t-budget" class="form-control-dark" placeholder="e.g. 5000000">
+            </div>
+          </div>
+          <div>
+            <label class="form-label-dark">Description</label>
+            <textarea id="t-desc" class="form-control-dark" rows="2" placeholder="Tender scope and requirements" style="resize:vertical"></textarea>
+          </div>
+          <div>
+            <label class="form-label-dark">Deadline</label>
+            <input type="datetime-local" id="t-deadline" class="form-control-dark">
+          </div>
+          <button class="btn btn-primary-c btn-lg" onclick="createTender()">
+            <i class="fas fa-gavel"></i> Publish Tender
+          </button>
+        </div>
+      </div>
+
+      <!-- Tender List -->
+      <div class="card">
+        <div class="card-head"><h4>📋 All Tenders</h4></div>
+        <div class="overflow-auto">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>Tender Name</th><th>Budget</th><th>Deadline</th><th>Bids</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="tenders-table"><tr><td colspan="7" style="text-align:center;padding:30px;color:var(--text-muted)">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Vendor Management -->
+      <div class="card" id="vendors">
+        <div class="card-head"><h4>👥 Vendor Management</h4></div>
+        <div class="overflow-auto">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>Company</th><th>Email</th><th>Documents</th><th>Doc Status</th><th>Account</th><th>Actions</th></tr></thead>
+            <tbody id="vendors-table"><tr><td colspan="7" style="text-align:center;padding:30px;color:var(--text-muted)">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Bids -->
+      <div class="card" id="bids">
+        <div class="card-head"><h4>💰 All Bids</h4></div>
+        <div class="overflow-auto">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>Vendor</th><th>Tender</th><th>Bid Amount</th><th>Document</th><th>Status</th><th>Date</th></tr></thead>
+            <tbody id="bids-table"><tr><td colspan="7" style="text-align:center;padding:30px;color:var(--text-muted)">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Fraud Alerts -->
+      <div class="card" id="fraud">
+        <div class="card-head">
+          <h4>🚨 Fraud Alerts Dashboard</h4>
+          <span id="fraud-count-badge" style="background:#fee2e2;color:#991b1b;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700"></span>
+        </div>
+        <div class="card-body">
+
+          <!-- Manual Add Form -->
+          <div style="background:linear-gradient(135deg,#fff5f5,#fee2e2);border:1.5px solid #fecaca;border-radius:14px;padding:22px;margin-bottom:24px">
+            <h5 style="font-size:14px;font-weight:700;color:#991b1b;margin-bottom:16px">
+              ➕ Manually Add Fraud Alert
+            </h5>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+              <div>
+                <label class="form-label-dark" style="color:#991b1b">Vendor Name</label>
+                <input type="text" id="fa-vendor" class="form-control-dark"
+                       placeholder="e.g. ABC Constructions Pvt Ltd">
+              </div>
+              <div>
+                <label class="form-label-dark" style="color:#991b1b">Tender Name</label>
+                <input type="text" id="fa-tender" class="form-control-dark"
+                       placeholder="e.g. Road Construction Phase 1">
+              </div>
+            </div>
+            <div style="margin-bottom:12px">
+              <label class="form-label-dark" style="color:#991b1b">Fraud Type</label>
+              <select id="fa-type" class="form-control-dark">
+                <option value="Duplicate Bid">🔁 Duplicate Bid — Same vendor bid twice</option>
+                <option value="Collusion">🤝 Collusion — Two vendors same amount</option>
+                <option value="Bid Rigging">🎭 Bid Rigging — Coordinated manipulation</option>
+                <option value="False Documents">📄 False Documents — Fake GST/PAN</option>
+                <option value="Manual Entry">✍️ Manual Entry — Other reason</option>
+              </select>
+            </div>
+            <div style="margin-bottom:16px">
+              <label class="form-label-dark" style="color:#991b1b">Reason / Description</label>
+              <textarea id="fa-reason" class="form-control-dark" rows="2"
+                        placeholder="Describe the fraud details..." style="resize:vertical"></textarea>
+            </div>
+            <button class="btn btn-danger-c btn-lg" onclick="addFraudAlert()">
+              <i class="fas fa-exclamation-triangle"></i> Add Fraud Alert
+            </button>
+          </div>
+
+          <!-- Fraud Alerts List -->
+          <div id="fraud-body">
+            <div class="empty-state"><i class="fas fa-spinner fa-spin"></i>Loading...</div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Analytics -->
+      <div class="card" id="analytics">
+        <div class="card-head"><h4>📊 Analytics — Bids per Tender</h4></div>
+        <div class="card-body">
+          <div id="bidChart" style="height:320px"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- AI Result Modal -->
+<div id="ai-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9999;overflow-y:auto;padding:40px 20px">
+  <div style="max-width:700px;margin:0 auto;background:white;border-radius:16px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.3)">
+    <div style="background:linear-gradient(135deg,#4f46e5,#7c3aed);padding:20px 24px;display:flex;justify-content:space-between;align-items:center">
+      <h3 style="color:white;font-size:16px;font-weight:700">🤖 AI Bid Recommendation</h3>
+      <button onclick="document.getElementById('ai-modal').style.display='none'"
+              style="background:rgba(255,255,255,0.2);border:none;color:white;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px">✕</button>
+    </div>
+    <div id="ai-modal-body" style="padding:24px"></div>
+  </div>
+</div>
+
+<script>
+// ── Auth check ────────────────────────────────────────────────────────────────
+async function checkAuth() {
+  const res = await fetch('/api/session', {credentials:'same-origin'});
+  const s = await res.json();
+  if (s.role !== 'admin') window.location.href = '/login';
+}
+
+// ── Flash ─────────────────────────────────────────────────────────────────────
+function flash(msg, type='success') {
+  const el = document.getElementById('flash-area');
+  el.innerHTML = `<div class="flash flash-${type}"><i class="fas fa-info-circle"></i> ${msg}</div>`;
+  setTimeout(()=> el.innerHTML = '', 4000);
+}
+
+// ── Fetch helpers ─────────────────────────────────────────────────────────────
+const api = (url, opts={}) => fetch(url, {credentials:'same-origin',...opts}).then(r=>r.json());
+
+// ── Badge helpers ─────────────────────────────────────────────────────────────
+function badge(cls, text) {
+  const map = {open:'badge-open',closed:'badge-closed',approved:'badge-approved',
+               pending:'badge-pending',rejected:'badge-rejected'};
+  const k = (text||'').toLowerCase();
+  return `<span class="badge ${map[k]||'badge-pending'}">${text}</span>`;
+}
+
+// ── Load Stats ────────────────────────────────────────────────────────────────
+async function loadStats() {
+  const d = await api('/api/admin/stats');
+  document.getElementById('s-vendors').textContent = d.total_vendors;
+  document.getElementById('s-tenders').textContent = d.total_tenders;
+  document.getElementById('s-open').textContent    = d.open_tenders;
+  document.getElementById('s-bids').textContent    = d.total_bids;
+  document.getElementById('s-fraud').textContent   = d.fraud_count;
+  if (d.pending_vendors > 0) {
+    const pb = document.getElementById('pending-badge');
+    pb.textContent = d.pending_vendors; pb.style.display='inline';
+  }
+  if (d.fraud_count > 0) {
+    const fb = document.getElementById('fraud-badge');
+    fb.textContent = d.fraud_count; fb.style.display='inline';
+    const ft = document.getElementById('fraud-topbadge');
+    ft.innerHTML = `<i class="fas fa-exclamation-triangle"></i> ${d.fraud_count} Fraud Alert${d.fraud_count>1?'s':''}`;
+    ft.style.display='inline';
+  }
+}
+
+// ── Load Tenders ──────────────────────────────────────────────────────────────
+async function loadTenders() {
+  const tenders = await api('/api/admin/tenders');
+  const tb = document.getElementById('tenders-table');
+  if (!tenders.length) { tb.innerHTML='<tr><td colspan="7"><div class="empty-state"><i class="fas fa-folder-open"></i>No tenders yet</div></td></tr>'; return; }
+  tb.innerHTML = tenders.map(t => `
+    <tr>
+      <td style="color:var(--text-muted);font-size:12px">${t.id}</td>
+      <td><strong>${t.name}</strong><div style="font-size:12px;color:var(--text-muted)">${(t.description||'').slice(0,50)}${t.description&&t.description.length>50?'…':''}</div></td>
+      <td style="color:var(--primary);font-weight:700">₹${t.budget.toLocaleString('en-IN')}</td>
+      <td><div style="font-size:11px;color:var(--text-muted)">${t.deadline}</div>
+          ${t.status==='Open'?`<span data-deadline="${t.deadline_ts}"></span>`:''}
+      </td>
+      <td style="text-align:center;font-weight:700">${t.bid_count}</td>
+      <td>${badge(t.status.toLowerCase(), t.status)}</td>
+      <td>
+        <div class="d-flex gap-2 flex-wrap">
+          <button class="btn btn-success-c" onclick="updateTender(${t.id},'Approved')">✓ Approve</button>
+          <button class="btn btn-danger-c"  onclick="updateTender(${t.id},'Closed')">✕ Close</button>
+          <button class="btn btn-blue"      onclick="aiRecommend(${t.id})"><i class="fas fa-robot"></i> AI</button>
+        </div>
+      </td>
+    </tr>`).join('');
+  startCountdowns();
+}
+
+// ── Load Vendors ──────────────────────────────────────────────────────────────
+async function loadVendors() {
+  const vendors = await api('/api/admin/vendors');
+  const tb = document.getElementById('vendors-table');
+  if (!vendors.length) { tb.innerHTML='<tr><td colspan="7"><div class="empty-state"><i class="fas fa-users"></i>No vendor registrations yet</div></td></tr>'; return; }
+  tb.innerHTML = vendors.map(v => `
+    <tr>
+      <td style="color:var(--text-muted);font-size:12px">${v.id}</td>
+      <td><strong>${v.company_name}</strong><div style="font-size:11px;color:var(--text-muted)">@${v.username}</div></td>
+      <td style="font-size:13px">${v.email}</td>
+      <td>
+        ${v.gst_doc     ? `<a href="/static/uploads/${v.gst_doc}"     target="_blank" class="btn btn-outline" style="font-size:10px;padding:3px 8px">GST</a>` : ''}
+        ${v.pan_doc     ? `<a href="/static/uploads/${v.pan_doc}"     target="_blank" class="btn btn-outline" style="font-size:10px;padding:3px 8px;margin-left:4px">PAN</a>` : ''}
+        ${v.license_doc ? `<a href="/static/uploads/${v.license_doc}" target="_blank" class="btn btn-outline" style="font-size:10px;padding:3px 8px;margin-left:4px">Lic</a>` : '—'}
+      </td>
+      <td>${badge(v.doc_status.toLowerCase(), v.doc_status==='Approved'?'✓ Verified':v.doc_status)}</td>
+      <td>${badge(v.status.toLowerCase(), v.status)}</td>
+      <td>
+        <div class="d-flex gap-2 flex-wrap">
+          ${v.status==='Pending' ? `
+            <button class="btn btn-success-c" style="font-size:11px;padding:5px 10px" onclick="vendorAction(${v.id},'approve')">Approve</button>
+            <button class="btn btn-danger-c"  style="font-size:11px;padding:5px 10px" onclick="vendorAction(${v.id},'reject')">Reject</button>
+          ` : ''}
+          ${v.doc_status!=='Approved' ? `
+            <button class="btn btn-blue" style="font-size:11px;padding:5px 10px" onclick="approveDocs(${v.id})">Verify Docs</button>
+          ` : ''}
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+// ── Load Bids ─────────────────────────────────────────────────────────────────
+async function loadBids() {
+  const bids = await api('/api/admin/bids');
+  const tb = document.getElementById('bids-table');
+  if (!bids.length) { tb.innerHTML='<tr><td colspan="7"><div class="empty-state"><i class="fas fa-hand-holding-usd"></i>No bids yet</div></td></tr>'; return; }
+  tb.innerHTML = bids.map((b,i) => `
+    <tr>
+      <td style="color:var(--text-muted);font-size:12px">${b.id}</td>
+      <td><strong>${b.vendor_name}</strong></td>
+      <td>${b.tender_name}</td>
+      <td style="color:var(--primary);font-weight:700">₹${b.bid_amount.toLocaleString('en-IN')}</td>
+      <td>${b.document ? `<a href="/static/uploads/${b.document}" target="_blank" class="btn btn-outline" style="font-size:11px;padding:4px 8px"><i class="fas fa-file"></i> View</a>` : '—'}</td>
+      <td>${b.is_fraud ? '<span class="badge badge-fraud">⚠ FRAUD</span>' : '<span class="badge badge-success">✓ Valid</span>'}</td>
+      <td style="font-size:12px;color:var(--text-muted)">${b.created_at}</td>
+    </tr>`).join('');
+}
+
+// ── Load Fraud ────────────────────────────────────────────────────────────────
+async function loadFraud() {
+  const alerts = await api('/api/admin/fraud_alerts');
+  const el  = document.getElementById('fraud-body');
+  const bdg = document.getElementById('fraud-count-badge');
+  if (bdg) bdg.textContent = alerts.length + ' Alert' + (alerts.length !== 1 ? 's' : '');
+
+  if (!alerts.length) {
+    el.innerHTML = '<div class="empty-state"><i class="fas fa-check-circle" style="color:var(--success);font-size:40px;display:block;margin-bottom:12px;opacity:.6"></i><strong>No Fraud Detected</strong><br><span style="font-size:13px;color:var(--text-muted)">System is clean. Use the form above to manually add a fraud alert.</span></div>';
+    return;
+  }
+
+  const typeInfo = {
+    'Duplicate Bid':   {bg:'#fff5f5', border:'#fecaca', text:'#991b1b', icon:'🔁'},
+    'Collusion':       {bg:'#fff7ed', border:'#fed7aa', text:'#9a3412', icon:'🤝'},
+    'Bid Rigging':     {bg:'#fef3c7', border:'#fde68a', text:'#92400e', icon:'🎭'},
+    'False Documents': {bg:'#f5f3ff', border:'#ddd6fe', text:'#5b21b6', icon:'📄'},
+    'Manual Entry':    {bg:'#eff6ff', border:'#bfdbfe', text:'#1e40af', icon:'✍️'},
+  };
+
+  el.innerHTML = alerts.map(function(a, i) {
+    var ftype = 'Manual Entry';
+    var col   = typeInfo['Manual Entry'];
+    for (var k in typeInfo) {
+      if (a.reason.indexOf(k) !== -1) { ftype = k; col = typeInfo[k]; break; }
+    }
+    var vendor = a.vendor_id > 0 ? 'Vendor #' + a.vendor_id : '';
+    var tender = a.tender_id > 0 ? 'Tender #' + a.tender_id : '';
+    var vm = a.reason.match(/Vendor: ([^|]+)/);
+    var tm = a.reason.match(/Tender: ([^|]+)/);
+    if (vm) vendor = vm[1].trim();
+    if (tm) tender = tm[1].trim();
+    var clean = a.reason.replace(/\[.*?\]/,'').replace(/Vendor: [^|]+\|/,'').replace(/Tender: [^|]+\|/,'').trim();
+
+    return '<div style="background:'+col.bg+';border:1.5px solid '+col.border+';border-left:5px solid '+col.text+';border-radius:12px;padding:18px 20px;margin-bottom:14px;position:relative">' +
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px">' +
+        '<div style="flex:1">' +
+          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">' +
+            '<span style="font-size:20px">' + col.icon + '</span>' +
+            '<span style="font-size:13px;font-weight:800;color:'+col.text+'">' + ftype.toUpperCase() + '</span>' +
+            '<span style="background:'+col.border+';color:'+col.text+';padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700">ALERT #' + a.id + '</span>' +
+          '</div>' +
+          '<div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:8px">' +
+            (vendor ? '<div style="font-size:13px"><span style="color:#6b7280;font-weight:600">🏢 Vendor:</span> <strong style="color:'+col.text+'">' + vendor + '</strong></div>' : '') +
+            (tender ? '<div style="font-size:13px"><span style="color:#6b7280;font-weight:600">📋 Tender:</span> <strong style="color:'+col.text+'">' + tender + '</strong></div>' : '') +
+          '</div>' +
+          '<div style="font-size:13px;color:#374151;line-height:1.6;background:rgba(255,255,255,0.6);padding:10px 12px;border-radius:8px">' + clean + '</div>' +
+          '<div style="font-size:11px;color:#9ca3af;margin-top:8px"><i class="fas fa-clock"></i> Detected: ' + a.detected_at + '</div>' +
+        '</div>' +
+        '<button onclick="deleteFraudAlert(' + a.id + ')" style="background:#fee2e2;border:1px solid #fecaca;color:#991b1b;width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:14px;flex-shrink:0" title="Delete">✕</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+async function addFraudAlert() {
+  const vendor = document.getElementById('fa-vendor').value.trim();
+  const tender = document.getElementById('fa-tender').value.trim();
+  const type   = document.getElementById('fa-type').value;
+  const reason = document.getElementById('fa-reason').value.trim();
+  if (!vendor || !tender || !reason) {
+    flash('Please fill all fields.', 'warning'); return;
+  }
+  const d = await api('/api/admin/add_fraud_alert', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({vendor_name: vendor, tender_name: tender, fraud_type: type, reason: reason})
+  });
+  flash(d.message, d.success ? 'success' : 'danger');
+  if (d.success) {
+    document.getElementById('fa-vendor').value = '';
+    document.getElementById('fa-tender').value = '';
+    document.getElementById('fa-reason').value = '';
+    loadFraud(); loadStats();
+  }
+}
+
+async function deleteFraudAlert(id) {
+  if (!confirm('Delete this fraud alert?')) return;
+  const d = await api('/api/admin/delete_fraud_alert/' + id, {method: 'POST'});
+  flash(d.message, d.success ? 'info' : 'danger');
+  if (d.success) { loadFraud(); loadStats(); }
+}
+
+// ── Load Chart ────────────────────────────────────────────────────────────────
+async function loadChart() {
+  const tenders = await api('/api/admin/tenders');
+  const names  = tenders.slice(0,8).map(t => t.name.slice(0,20));
+  const counts = tenders.slice(0,8).map(t => t.bid_count);
+  Plotly.newPlot('bidChart', [{
+    x: names, y: counts, type: 'bar',
+    marker: { color: ['#4f46e5','#06b6d4','#10b981','#f59e0b','#ec4899','#f97316','#8b5cf6','#ef4444'] }
+  }], {
+    paper_bgcolor:'white', plot_bgcolor:'#f8faff',
+    font: { family:'Poppins,sans-serif', color:'#64748b', size:12 },
+    margin: { l:50, r:20, t:20, b:80 },
+    xaxis: { gridcolor:'#e2e8f0' },
+    yaxis: { gridcolor:'#e2e8f0', title:'Bid Count' }
+  }, { responsive:true, displayModeBar:false });
+}
+
+// ── Actions ───────────────────────────────────────────────────────────────────
+async function createTender() {
+  const body = {
+    name:     document.getElementById('t-name').value.trim(),
+    budget:   document.getElementById('t-budget').value,
+    description: document.getElementById('t-desc').value.trim(),
+    deadline: document.getElementById('t-deadline').value
+  };
+  if (!body.name || !body.budget || !body.deadline) { flash('Fill all required fields.','warning'); return; }
+  const d = await api('/api/admin/create_tender',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  flash(d.message, d.success?'success':'danger');
+  if (d.success) { ['t-name','t-budget','t-desc','t-deadline'].forEach(id=>document.getElementById(id).value=''); loadAll(); }
+}
+
+async function updateTender(id, status) {
+  const d = await api(`/api/admin/update_tender/${id}/${status}`,{method:'POST'});
+  flash(d.message, d.success?'info':'danger');
+  if (d.success) loadAll();
+}
+
+async function vendorAction(id, action) {
+  const url = action==='approve' ? `/api/admin/approve_vendor/${id}` : `/api/admin/reject_vendor/${id}`;
+  const d = await api(url, {method:'POST'});
+  flash(d.message, d.success?'success':'danger');
+  if (d.success) loadAll();
+}
+
+async function approveDocs(id) {
+  const d = await api(`/api/admin/approve_docs/${id}`, {method:'POST'});
+  flash(d.message, d.success?'success':'danger');
+  if (d.success) loadVendors();
+}
+
+async function aiRecommend(tid) {
+  document.getElementById('ai-modal').style.display = 'block';
+  document.getElementById('ai-modal-body').innerHTML = '<div style="text-align:center;padding:40px"><i class="fas fa-spinner fa-spin fa-2x" style="color:var(--primary)"></i><p style="margin-top:12px;color:var(--text-muted)">Running AI analysis...</p></div>';
+  const d = await api(`/api/admin/ai_recommend/${tid}`);
+  const r = d.result;
+  const bidsHtml = d.bids.length ? `
+    <table class="data-table" style="margin-top:16px">
+      <thead><tr><th>Rank</th><th>Vendor</th><th>Bid Amount</th><th>vs AI</th><th>Status</th></tr></thead>
+      <tbody>
+        ${d.bids.map((b,i)=>`
+          <tr ${i===0?'style="background:#f0fdf4"':''}>
+            <td>${['🥇','🥈','🥉'][i]||'#'+(i+1)}</td>
+            <td><strong>${b.vendor_name}</strong></td>
+            <td style="color:var(--primary);font-weight:700">₹${b.bid_amount.toLocaleString('en-IN')}</td>
+            <td style="color:${b.bid_amount>r.recommended?'var(--danger)':'var(--success)'}">
+              ${b.bid_amount>r.recommended?'+':''}₹${Math.abs(b.bid_amount-r.recommended).toLocaleString('en-IN',{maximumFractionDigits:0})}
+            </td>
+            <td>${b.is_fraud?'<span class="badge badge-fraud">⚠ Flagged</span>':i===0?'<span class="badge badge-open">🏆 Best</span>':'<span class="badge badge-pending">Competing</span>'}</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>` : '<p style="color:var(--text-muted);text-align:center;margin-top:12px">No bids submitted yet</p>';
+
+  document.getElementById('ai-modal-body').innerHTML = `
+    <div style="background:#eef2ff;border:2px solid #c7d2fe;border-radius:12px;padding:20px;text-align:center;margin-bottom:16px">
+      <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px">AI Recommended Bid Amount</div>
+      <div style="font-size:44px;font-weight:800;background:linear-gradient(135deg,var(--primary),var(--purple,#8b5cf6));-webkit-background-clip:text;-webkit-text-fill-color:transparent">
+        ₹${r.recommended.toLocaleString('en-IN',{maximumFractionDigits:0})}
+      </div>
+      <div style="margin-top:10px;color:var(--text-muted);font-size:13px">
+        Range: <strong style="color:var(--primary)">₹${r.range_low.toLocaleString('en-IN',{maximumFractionDigits:0})}</strong> — 
+               <strong style="color:var(--primary)">₹${r.range_high.toLocaleString('en-IN',{maximumFractionDigits:0})}</strong>
+        &nbsp;|&nbsp; Confidence: <strong style="color:var(--success)">${r.confidence}</strong>
+      </div>
+    </div>
+    <div style="font-size:13px;font-weight:700;color:var(--primary);margin-bottom:6px">📋 ${d.tender.name} — Budget: ₹${d.tender.budget.toLocaleString('en-IN')}</div>
+    ${bidsHtml}`;
+}
+
+async function doLogout() {
+  await fetch('/api/logout', {method:'POST', credentials:'same-origin'});
+  window.location.href = '/login';
+}
+
+// ── Countdown ─────────────────────────────────────────────────────────────────
+function startCountdowns() {
+  document.querySelectorAll('[data-deadline]').forEach(el => {
+    const dl = parseInt(el.dataset.deadline);
+    function tick() {
+      const diff = dl - Date.now();
+      if (diff <= 0) { el.innerHTML = '<span class="countdown-expired">Expired</span>'; return; }
+      const d=Math.floor(diff/86400000),h=Math.floor((diff%86400000)/3600000),
+            m=Math.floor((diff%3600000)/60000),s=Math.floor((diff%60000)/1000);
+      el.innerHTML=`<span class="countdown"><span class="countdown-unit">${d}d</span><span class="countdown-unit">${String(h).padStart(2,'0')}h</span><span class="countdown-unit">${String(m).padStart(2,'0')}m</span><span class="countdown-unit">${String(s).padStart(2,'0')}s</span></span>`;
+    }
+    tick(); setInterval(tick,1000);
+  });
+}
+
+async function loadAll() {
+  await Promise.all([loadStats(), loadTenders(), loadVendors(), loadBids(), loadFraud(), loadChart()]);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+checkAuth().then(loadAll);
+</script>
+</body>
+</html>

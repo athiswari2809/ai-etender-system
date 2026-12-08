@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vendor Registration — E-Tender</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="login-page">
+  <div class="login-container" style="max-width:560px">
+    <div class="login-card">
+
+      <div class="login-brand">
+        <div class="brand-icon">🏢</div>
+        <h1>Vendor Registration</h1>
+        <p>Submit your company details and documents</p>
+      </div>
+
+      <div id="msg-box"></div>
+
+      <form id="regForm" enctype="multipart/form-data">
+        <div class="form-group">
+          <label class="form-label-custom">Company Name</label>
+          <input type="text" name="company_name" class="form-input" placeholder="Registered company name" required>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="form-group">
+            <label class="form-label-custom">Email</label>
+            <input type="email" name="email" class="form-input" placeholder="company@email.com" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label-custom">Phone</label>
+            <input type="tel" name="phone" class="form-input" placeholder="+91 98765 43210">
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="form-group">
+            <label class="form-label-custom">Username</label>
+            <input type="text" name="username" class="form-input" placeholder="Choose a username" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label-custom">Password</label>
+            <input type="password" name="password" class="form-input" placeholder="Secure password" required>
+          </div>
+        </div>
+
+        <div style="margin:18px 0 12px;padding:18px;background:#f8faff;border-radius:12px;border:2px dashed #c7d2fe">
+          <div style="font-size:13px;font-weight:700;color:var(--primary);margin-bottom:14px">
+            📎 Document Upload (PDF / Image)
+          </div>
+          <div class="form-group">
+            <label class="form-label-custom">GST Certificate *</label>
+            <input type="file" name="gst_doc" class="form-input" accept=".pdf,.jpg,.jpeg,.png" required style="padding:8px 12px;cursor:pointer">
+          </div>
+          <div class="form-group">
+            <label class="form-label-custom">PAN Card *</label>
+            <input type="file" name="pan_doc" class="form-input" accept=".pdf,.jpg,.jpeg,.png" required style="padding:8px 12px;cursor:pointer">
+          </div>
+          <div class="form-group">
+            <label class="form-label-custom">Business License</label>
+            <input type="file" name="license_doc" class="form-input" accept=".pdf,.jpg,.jpeg,.png" style="padding:8px 12px;cursor:pointer">
+          </div>
+        </div>
+
+        <button type="button" class="btn-primary-custom" onclick="doRegister()">
+          <i class="fas fa-user-check"></i>&nbsp; Submit Registration
+        </button>
+
+        <div style="text-align:center;margin-top:16px">
+          <a href="/" style="color:var(--text-muted);font-size:13px;text-decoration:none;font-weight:600">
+            <i class="fas fa-arrow-left"></i> Back to Login
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function showMsg(msg, type) {
+  document.getElementById('msg-box').innerHTML =
+    `<div class="flash flash-${type}" style="margin-bottom:14px">
+       <i class="fas fa-info-circle"></i> ${msg}
+     </div>`;
+  window.scrollTo(0,0);
+}
+
+async function doRegister() {
+  const form = document.getElementById('regForm');
+  const formData = new FormData(form);
+
+  try {
+    const res = await fetch('/api/register', {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: formData
+    });
+    const data = await res.json();
+    if (data.success) {
+      showMsg(data.message, 'success');
+      setTimeout(() => window.location.href = '/', 2000);
+    } else {
+      showMsg(data.message, 'danger');
+    }
+  } catch(e) {
+    showMsg('Server error. Please try again.', 'danger');
+  }
+}
+</script>
+</body>
+</html>

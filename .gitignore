@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+instance/
+*.db
+ml/*.pkl
+static/uploads/*
+!static/uploads/.gitkeep
+.venv/
+venv/
+.vscode/
